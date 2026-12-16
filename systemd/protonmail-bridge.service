@@ -1,0 +1,34 @@
+[Unit]
+Description=Proton Mail Bridge (headless, CLI mode)
+Documentation=https://proton.me/support/bridge-cli-guide
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as your normal user. Bridge reads its vault from $HOME.
+User=bridgeuser
+Group=bridgeuser
+Environment=HOME=/home/bridgeuser
+# 'pass' is the only keychain that works without a D-Bus session.
+# If you use gnome-keyring instead, delete this line and make sure a
+# dbus session + unlocked keyring exist for this user.
+Environment=KEYRING_BACKEND=pass
+# -n = non-interactive: serve the accounts already registered by a manual
+#      'protonmail-bridge -c' login. Never prompts, never opens the GUI.
+ExecStart=/usr/lib/protonmail/bridge/bridge -n
+Restart=on-failure
+RestartSec=5
+
+# Hardening. Do NOT add ProtectHome=yes: the vault lives in $HOME.
+NoNewPrivileges=yes
+PrivateTmp=yes
+# Bridge needs outbound HTTPS to Proton and loopback listeners only.
+# Do not port-forward 1143/1025 past this host; tunnel with SSH/WireGuard.
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

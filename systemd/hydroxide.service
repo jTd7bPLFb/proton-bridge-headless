@@ -1,0 +1,32 @@
+[Unit]
+Description=hydroxide - ProtonMail IMAP/SMTP bridge (third-party)
+Documentation=https://codeberg.org/emersion/hydroxide
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bridgeuser
+Group=bridgeuser
+Environment=HOME=/home/bridgeuser
+Environment=XDG_CONFIG_HOME=/home/bridgeuser/.config
+# Serve all three: IMAP 127.0.0.1:1143, SMTP 127.0.0.1:1025, CardDAV 127.0.0.1:8080
+# Add TLS by appending: -tls-cert /path/cert.pem -tls-key /path/key.pem
+# NOTE: -debug prints decrypted message bodies to stdout. Drop it in production.
+ExecStart=/usr/local/bin/hydroxide serve
+Restart=always
+RestartSec=5
+
+# Hardening: hydroxide only needs its config dir + outbound HTTPS.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/home/bridgeuser/.config/hydroxide
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
