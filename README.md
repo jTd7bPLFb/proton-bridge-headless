@@ -48,6 +48,7 @@ a keychain, use hydroxide — there is no way around it for the official client.
 docs/official-bridge-cli.md   official Bridge CLI setup + hydroxide comparison
 docs/extract-the-deb.md       take bridge (45 MB) out of the .deb, skip 155 MB of GUI
 docs/build-from-source.md     make build-nogui, verified dependency chain
+docs/network-access.md        listener is compiled-in 127.0.0.1; tunnels, proxies, patch+rebuild
 systemd/protonmail-bridge.service   unit for the official Bridge
 systemd/hydroxide.service           unit for hydroxide
 ```
@@ -63,7 +64,11 @@ hydroxide defaults: same ports, same username, no TLS unless you pass
 `-tls-cert`/`-tls-key`. Password is the one hydroxide prints on `auth`.
 
 Both bind to loopback only. Do not port-forward them — tunnel (`ssh -L` or
-WireGuard) if the mail client is on another host.
+WireGuard) if the mail client is on another host. The official Bridge's
+listener address is compiled in, not a flag: see
+[docs/network-access.md](docs/network-access.md) for the tunnel, `socat`/nginx
+`stream`, and one-line-patch-and-rebuild options.
+
 
 ## Version note
 
