@@ -1,8 +1,14 @@
 # Multiple accounts and addresses
 
-Official Bridge is **one process, many accounts**. All accounts share the same
-listeners (1143/1025), the same self-signed certificate and the same bridge
-password *per account*. There is no per-account port.
+**The default and expected setup: one Bridge process with several Proton
+accounts registered in it.** Adding a second account means running `login`
+again in the same Bridge — not starting a second Bridge. All accounts share
+the same listeners (1143/1025) and the same self-signed certificate; each has
+its own bridge password. There is no per-account port.
+
+> A second Bridge *instance* on one host is possible but is an outlier — see
+> [Two instances on one host](#two-instances-on-one-host-outlier) at the end.
+> You do not need it to hold more than one account.
 
 ## The model (from the source)
 
@@ -47,10 +53,11 @@ Three consequences, all from that one function:
 1:  other@proton.me      connected        combined
 ```
 
-## Adding a second account
+## Registering another account (same Bridge)
 
 In the CLI (`bridge -c`), `login` prompts for username/password/2FA and adds a
-new account — the same command, run again. In the GUI it is the `+` icon.
+new account to the running Bridge — the same command, run again. In the GUI it
+is the `+` icon. No new service, no second port, no second instance.
 
 ```
 >>> login
@@ -113,14 +120,18 @@ account from the mail client and re-add it with the same host/port/username/
 password. This is the cause of "an address I see in webmail doesn't appear in
 my client".
 
-## Two instances on one host (when you actually want that)
+## Two instances on one host (outlier)
+
+**You do not need this for multiple accounts** — one Bridge holds all of them.
+This section is here only for the case where two Linux users must not share a
+vault.
 
 Separate Bridge instances under separate Linux users work, and are genuinely
 isolated — each has its own vault (`~/.config/protonmail/bridge-v3`,
-`~/.local/share/protonmail/bridge-v3`), its own keychain entry
-(`bridge-v3`), and its own account list. The reason to do it is a real
-separation of trust (two admins who must not share a vault), not "one account
-per instance" — a single instance happily holds all of them.
+`~/.local/share/protonmail/bridge-v3`), its own keychain entry (`bridge-v3`),
+and its own account list. The reason to do it is a real separation of trust
+(two admins who must not share a vault) — not "one account per instance": a
+single instance happily holds all of them.
 
 The catch is that ports are global, so the second instance needs different
 ones:
@@ -145,12 +156,13 @@ list.
 
 ```bash
 bridge -c
->>> login                          # repeat for each Proton account
+>>> login                          # repeat in the SAME bridge per Proton account
 >>> list                           # one row per account, shows address mode
 >>> info you@protonmail.com        # bridge password for that account
 >>> change mode <account>          # only if you need split addresses
 >>> exit
 ```
 
-Then per account: IMAP `127.0.0.1:1143`, SMTP `127.0.0.1:1025`, STARTTLS,
-username = the Proton address, password = that account's bridge password.
+One Bridge, several accounts, one set of ports. Per account: IMAP
+`127.0.0.1:1143`, SMTP `127.0.0.1:1025`, STARTTLS, username = the Proton
+address, password = that account's bridge password.
