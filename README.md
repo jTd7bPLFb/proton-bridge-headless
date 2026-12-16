@@ -49,6 +49,7 @@ docs/official-bridge-cli.md   official Bridge CLI setup + hydroxide comparison
 docs/extract-the-deb.md       take bridge (45 MB) out of the .deb, skip 155 MB of GUI
 docs/build-from-source.md     make build-nogui, verified dependency chain
 docs/network-access.md        listener is compiled-in 127.0.0.1; tunnels, proxies, patch+rebuild
+docs/multiple-accounts.md     several Proton accounts in one bridge; combined vs split addresses
 systemd/protonmail-bridge.service   unit for the official Bridge
 systemd/hydroxide.service           unit for hydroxide
 ```
