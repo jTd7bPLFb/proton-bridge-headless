@@ -6,16 +6,23 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Run as your normal user. Bridge reads its vault from $HOME.
-User=bridgeuser
-Group=bridgeuser
-Environment=HOME=/home/bridgeuser
-# 'pass' is the only keychain that works without a D-Bus session.
-# If you use gnome-keyring instead, delete this line and make sure a
-# dbus session + unlocked keyring exist for this user.
-Environment=KEYRING_BACKEND=pass
+# Runs as root, so HOME is /root and bridge keeps its state (vault, cache,
+# keyring) in /root/.config/protonmail and /root/.local/share/protonmail.
+# No User=/Group= means root: this unit is written for a host where all the
+# services already run as root. If you would rather not, add
+#   User=bridgeuser
+#   Group=bridgeuser
+#   Environment=HOME=/home/bridgeuser
+# and give that user its own GPG key and pass store - the vault, the keyring
+# and the GPG key must all live under the same $HOME as the process.
+Environment=HOME=/root
 # -n = non-interactive: serve the accounts already registered by a manual
-#      'protonmail-bridge -c' login. Never prompts, never opens the GUI.
+#      `bridge -c` login. Never prompts, never opens the GUI.
+#
+# There is no KEYRING_BACKEND env var in bridge 3.27.2 (checked: the string
+# does not occur in the binary; only PASSWORD_STORE_DIR does). The keychain
+# helper is chosen automatically: secret-service if a D-Bus session with an
+# unlocked keyring exists, else pass. Nothing to set here.
 ExecStart=/usr/lib/protonmail/bridge/bridge -n
 Restart=on-failure
 RestartSec=5

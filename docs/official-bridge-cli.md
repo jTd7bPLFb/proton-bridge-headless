@@ -207,7 +207,6 @@ ExecStart=/usr/lib/protonmail/bridge/bridge -n
 Restart=on-failure
 RestartSec=5
 Environment=HOME=%h
-Environment=KEYRING_BACKEND=pass
 # keep log noise out of the journal; see below
 
 [Install]
@@ -235,7 +234,6 @@ Type=simple
 User=bridgeuser
 Group=bridgeuser
 Environment=HOME=/home/bridgeuser
-Environment=KEYRING_BACKEND=pass
 ExecStart=/usr/lib/protonmail/bridge/bridge -n
 Restart=on-failure
 RestartSec=5
@@ -251,6 +249,21 @@ WantedBy=multi-user.target
 Do **not** set `ProtectHome=yes` — Bridge puts its vault, DB, and cache under
 `$HOME`. Do not set `PrivateDevices=yes` either if you use FIDO2; it needs
 `/dev/hidraw*`.
+
+**Running as root is fine.** bridge has no check against it, and a host where
+the other services already run as root is simpler with one rule: the vault,
+the keyring and the GPG key must all be under the **same `$HOME` as the
+process that writes them**. Running the bridge as root once (from a shell:
+`HOME=/root`) and later under a `User=bridgeuser` unit gives the unit a fresh
+empty store and an "unencrypted vault" warning — the state is in `/root`, the
+unit looks in `/home/bridgeuser`.
+
+For a root unit, drop `User=`/`Group=` and set `Environment=HOME=/root`;
+`/root/.gnupg` and `/root/.password-store` are then picked up by default
+(`GNUPGHOME`/`PASSWORD_STORE_DIR` need not be set at all).
+There is no `KEYRING_BACKEND` env var in 3.27.2 — the keychain helper is
+chosen automatically (secret-service if a D-Bus session with an unlocked
+keyring exists, else pass).
 
 ### A5. Client settings (official Bridge)
 
