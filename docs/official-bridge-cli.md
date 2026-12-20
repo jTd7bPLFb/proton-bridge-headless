@@ -202,7 +202,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/lib/protonmail/bridge/bridge -n
+ExecStart=/usr/local/lib/protonmail/bridge/bridge -n
 # the GUI launcher is skipped entirely; this is the CLI binary
 Restart=on-failure
 RestartSec=5
@@ -232,7 +232,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 Environment=HOME=/root
-ExecStart=/usr/lib/protonmail/bridge/bridge -n
+ExecStart=/usr/local/lib/protonmail/bridge/bridge -n
 Restart=on-failure
 RestartSec=5
 # No User=/Group= -> root. The vault, the keyring and the GPG key must all

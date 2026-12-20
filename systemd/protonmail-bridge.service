@@ -23,7 +23,7 @@ Environment=HOME=/root
 # does not occur in the binary; only PASSWORD_STORE_DIR does). The keychain
 # helper is chosen automatically: secret-service if a D-Bus session with an
 # unlocked keyring exists, else pass. Nothing to set here.
-ExecStart=/usr/lib/protonmail/bridge/bridge -n
+ExecStart=/usr/local/lib/protonmail/bridge/bridge -n
 Restart=on-failure
 RestartSec=5
 

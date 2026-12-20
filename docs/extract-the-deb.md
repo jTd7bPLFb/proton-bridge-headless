@@ -57,8 +57,12 @@ sudo install -Dm755 extracted/usr/lib/protonmail/bridge/bridge \
                      /usr/local/lib/protonmail/bridge/bridge
 ```
 
-That is the entire install. `/usr/local/lib/protonmail/bridge/` matches the
-path the `.deb` uses, so nothing downstream has to be adjusted.
+That is the entire install. Note the two different paths: inside the `.deb` the
+binary is `usr/lib/protonmail/bridge/bridge`; we install it to
+`/usr/local/lib/protonmail/bridge/bridge`, the conventional place for a file
+that did not come from apt. The systemd unit in the other docs uses
+`/usr/local/lib/...`, so keep whichever you choose consistent with the
+`ExecStart=` line.
 
 ## Step 4 — runtime dependencies
 
