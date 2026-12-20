@@ -116,6 +116,39 @@ gpg --batch --pinentry-mode loopback --quick-add-key "$KEYID" cv25519 encrypt 0
 with `%no-protection` cannot. `--passwd` will not help: it refuses in batch
 mode with "Sorry, we are in batchmode - can't get input".)
 
+**What you see if you forgot the subkey** — bridge starts, then:
+
+```
+WARN  Failed to add test credentials to keychain  error="exit status 1: gpg:
+ECEAD2DE6C6D41E6DAA1DA8D921F942E78A66AED: skipped: Unusable public key
+gpg: [stdin]: encryption failed: Unusable public key
+Password encryption aborted." helper="*pass.Pass"
+WARN  Captured message  message="Could not load/create vault key"
+```
+
+Note the helper is now `*pass.Pass` (not `*keychain.SecretServiceDBusHelper`) —
+so `pass` was found; the problem is the key. Fix in place, without recreating
+the store (the key id does not change and `pass init` stays valid):
+
+```bash
+KEYID=ECEAD2DE6C6D41E6DAA1DA8D921F942E78A66AED
+gpg --batch --quick-add-key "$KEYID" cv25519 encrypt 0
+# verify: an 'e' in the capabilities column of the sub line
+gpg --list-keys --with-colons "$KEYID" | grep -E '^(pub|sub)'
+# pub:u:255:22:...:...:::scESC:::::ed25519:::0:
+# sub:u:255:18:...:...::::::e:::::cv25519::0:      <- this is what pass needs
+```
+
+Caps legend: `s`ign, `c`ertify, `e`ncrypt, `a`uthenticate. A key with only
+`sc`/`scSCA` cannot be encrypted to.
+
+**Also check the user.** The failure above came from a bridge run as **root**
+(`/root/.gnupg`, `HOME=/root`). Under systemd the unit in this repo runs as
+`User=bridgeuser` with `HOME=/home/bridgeuser` — that user needs its own GPG
+key and pass store. Root's key in `/root/.gnupg` is not visible to it. Decide
+the user before creating the store; the vault, the keyring and the GPG key
+must all live under the same `$HOME` as the process that writes them.
+
 Bridge shells out to `pass` and honours `PASSWORD_STORE_DIR`. `pass` must be
 usable **non-interactively** — i.e. the GPG key must have no passphrase, or
 `gpg-agent` must be pre-unlocked with a cached passphrase. There is no
