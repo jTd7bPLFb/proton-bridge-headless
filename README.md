@@ -71,8 +71,10 @@ listener address is compiled in, not a flag: see
 `stream`, and one-line-patch-and-rebuild options.
 
 If the consumer runs in Docker (Chatwoot, for example), it reaches the host
-through the docker bridge gateway IP (`172.17.0.1`); socat bound to that
-address is enough. See
+through the gateway IP of the network that container is on — for a compose
+project that is the project network's gateway (`chatwoot_default` ->
+`172.18.0.1`), not `docker0`'s `172.17.0.1`. socat bound to that address is
+enough. See
 [docs/network-access.md](docs/network-access.md#option-2b--reach-it-from-a-docker-container-eg-chatwoot).
 
 

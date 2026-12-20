@@ -86,29 +86,42 @@ If the consumer is a container on a Docker bridge network, `ssh -L` is not an
 option and binding `127.0.0.1` is invisible to it: inside the container,
 `localhost` is the container itself, not the host.
 
-A container reaches the host through the **bridge network's gateway IP** — the
-`docker0` address, normally `172.17.0.1`. Find yours:
+A container reaches the host through the **gateway IP of the network that
+container is on** — not always `docker0`. `docker compose` creates a network
+per project (`chatwoot_default` for a project called `chatwoot`), and that is
+where your containers actually are:
+
+```bash
+docker network inspect chatwoot_default -f '{{range .IPAM.Config}}{{.Gateway}} {{.Subnet}}{{end}}'
+# 172.18.0.1 172.18.0.0/16
+```
+
+Use that gateway. Binding to `docker0`'s `172.17.0.1` in this case is
+pointless — the chatwoot containers are not on that bridge.
+
+Which networks a given container is attached to:
+
+```bash
+docker inspect <chatwoot-rails-container> -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+# chatwoot_default
+```
+
+Only if the consumer really is on the default bridge (plain `docker run` with
+no `--network`) is it `docker0`:
 
 ```bash
 ip -4 addr show docker0 | grep inet
 # inet 172.17.0.1/16 ...
 ```
 
-If the consumer is on a user-defined compose network, the gateway is that
-network's, not docker0's:
+Then forward, bound **only** to that address (example: 172.18.0.1):
 
 ```bash
-docker network inspect <chatwoot_network> -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}'
+socat TCP-LISTEN:1143,bind=172.18.0.1,fork,reuseaddr TCP:127.0.0.1:1143
+socat TCP-LISTEN:1025,bind=172.18.0.1,fork,reuseaddr TCP:127.0.0.1:1025
 ```
 
-Then forward, bound **only** to that address:
-
-```bash
-socat TCP-LISTEN:1143,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1143
-socat TCP-LISTEN:1025,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1025
-```
-
-and point the container at `172.17.0.1:1143` / `172.17.0.1:1025` (or at
+and point the container at `172.18.0.1:1143` / `172.18.0.1:1025` (or at
 `host.docker.internal` with `extra_hosts: ["host.docker.internal:host-gateway"]`
 in the compose file, which resolves to the same address).
 
@@ -124,7 +137,7 @@ Verify from a container on the same network — that is the only test that
 matters:
 
 ```bash
-docker run --rm --network <chatwoot_network> busybox nc -w3 172.17.0.1 1143 | head -1
+docker run --rm --network chatwoot_default busybox nc -w3 172.18.0.1 1143 | head -1
 # * OK [CAPABILITY IMAP4rev1 ...] Proton Mail Bridge
 ```
 
@@ -144,8 +157,10 @@ After=network-online.target docker.service
 Wants=network-online.target docker.service
 
 [Service]
-ExecStart=/usr/bin/socat TCP-LISTEN:1143,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1143
-ExecStart=/usr/bin/socat TCP-LISTEN:1025,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1025
+# Bound to the gateway of the compose network the consumer is on
+# (chatwoot_default -> 172.18.0.1 in the example above).
+ExecStart=/usr/bin/socat TCP-LISTEN:1143,bind=172.18.0.1,fork,reuseaddr TCP:127.0.0.1:1143
+ExecStart=/usr/bin/socat TCP-LISTEN:1025,bind=172.18.0.1,fork,reuseaddr TCP:127.0.0.1:1025
 Restart=always
 RestartSec=3
 
@@ -154,15 +169,28 @@ WantedBy=multi-user.target
 ```
 
 One `ExecStart=` per listener (systemd runs both under the same unit).
-`After=docker.service` so `docker0` exists before socat binds to it.
+`After=docker.service` so the networks exist before socat binds to them.
 
 ### Caveats
 
-- **The docker0 address is not contractual.** It is `172.17.0.1` by default;
-  it changes only if the default bridge network is recreated. Pin it in
-  `/etc/docker/daemon.json` (`"bip": "172.17.0.1/16"`) if you want it fixed.
+- **The gateway address is not contractual until the network is pinned.** A
+  compose network picks the first free /16 at creation (chatwoot_default came
+  out as 172.18.0.0/16 because docker0 already took 172.17). It stays put
+  unless the network is removed and recreated. To pin it, declare it in the
+  compose file:
+
+  ```yaml
+  networks:
+    default:
+      ipam:
+        config:
+          - subnet: 172.18.0.0/16
+            gateway: 172.18.0.1
+  ```
+
+  or set `"bip": "172.17.0.1/16"` in `/etc/docker/daemon.json` for docker0.
 - **The forwarder is the only thing between the docker network and your mail.**
-  A firewall rule limiting 1143/1025 to `docker0` is worth adding: the
+  A firewall rule limiting 1143/1025 to that gateway is worth adding: the
   plaintext-then-STARTTLS caveat from Option 3 applies here too — the bridge
   password is the only credential.
 - **Prefer this over running the bridge inside Docker.** A container has no
