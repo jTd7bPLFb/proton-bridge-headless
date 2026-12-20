@@ -78,7 +78,7 @@ printf '%s' 'bridge-keyring-pass' | gnome-keyring-daemon --unlock
 **Option 2 — `pass` (no daemon, better for a server):**
 
 ```bash
-sudo apt install pass gnupg
+sudo apt install --no-install-recommends pass gnupg
 gpg --batch --generate-key <<'EOF'
 %no-protection
 Key-Type: eddsa
@@ -91,6 +91,30 @@ EOF
 KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')
 pass init "$KEYID"
 ```
+
+**Use `--no-install-recommends`.** Plain `apt install pass` pulls 120 packages /
+349 MB on trixie — X11, mesa, LLVM, the whole perl LWP stack, `qrencode`,
+`wl-clipboard`, `xclip`, `zutty`. None of that is a dependency: `pass`
+*Recommends* clipboard and QR helpers, and those drag the X stack in.
+`--no-install-recommends` installs exactly `pass` (128 KB) + `tree` (129 KB).
+The only hard deps are `gnupg` and `tree`, and `gnupg` is usually already
+there.
+
+**Also: the ed25519 primary key alone is not enough.** gpg refuses to encrypt
+to a signing-only key (`gpg: ... Unusable public key`), and `pass` encrypts to
+it. With the batch `--generate-key` form above, a default encryption subkey is
+created, so it works. If you generate with `--quick-generate-key` instead, you
+must add the subkey explicitly:
+
+```bash
+gpg --batch --pinentry-mode loopback --quick-generate-key \
+    "bridge-keyring <bridge@localhost>" ed25519 sign 0
+gpg --batch --pinentry-mode loopback --quick-add-key "$KEYID" cv25519 encrypt 0
+```
+
+(That form is what you want if the key is to have a passphrase — `--generate-key`
+with `%no-protection` cannot. `--passwd` will not help: it refuses in batch
+mode with "Sorry, we are in batchmode - can't get input".)
 
 Bridge shells out to `pass` and honours `PASSWORD_STORE_DIR`. `pass` must be
 usable **non-interactively** — i.e. the GPG key must have no passphrase, or

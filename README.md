@@ -70,6 +70,11 @@ listener address is compiled in, not a flag: see
 [docs/network-access.md](docs/network-access.md) for the tunnel, `socat`/nginx
 `stream`, and one-line-patch-and-rebuild options.
 
+If the consumer runs in Docker (Chatwoot, for example), it reaches the host
+through the docker bridge gateway IP (`172.17.0.1`); socat bound to that
+address is enough. See
+[docs/network-access.md](docs/network-access.md#option-2b--reach-it-from-a-docker-container-eg-chatwoot).
+
 
 ## Version note
 

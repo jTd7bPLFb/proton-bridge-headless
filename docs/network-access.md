@@ -80,6 +80,98 @@ stream {
 
 Both are simple, first-party-ish tools, and they leave the bridge on loopback.
 
+## Option 2b — reach it from a Docker container (e.g. Chatwoot)
+
+If the consumer is a container on a Docker bridge network, `ssh -L` is not an
+option and binding `127.0.0.1` is invisible to it: inside the container,
+`localhost` is the container itself, not the host.
+
+A container reaches the host through the **bridge network's gateway IP** — the
+`docker0` address, normally `172.17.0.1`. Find yours:
+
+```bash
+ip -4 addr show docker0 | grep inet
+# inet 172.17.0.1/16 ...
+```
+
+If the consumer is on a user-defined compose network, the gateway is that
+network's, not docker0's:
+
+```bash
+docker network inspect <chatwoot_network> -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}'
+```
+
+Then forward, bound **only** to that address:
+
+```bash
+socat TCP-LISTEN:1143,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1143
+socat TCP-LISTEN:1025,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1025
+```
+
+and point the container at `172.17.0.1:1143` / `172.17.0.1:1025` (or at
+`host.docker.internal` with `extra_hosts: ["host.docker.internal:host-gateway"]`
+in the compose file, which resolves to the same address).
+
+### The two details that will bite
+
+- **`fork` is required.** Without it socat serves one connection and exits;
+  a mail client opens several and reconnects.
+- **Bind to the gateway IP, not `0.0.0.0`.** Bound to the gateway, only
+  containers on that network can connect. Bound to `0.0.0.0`, the listener is
+  also on the LAN interface.
+
+Verify from a container on the same network — that is the only test that
+matters:
+
+```bash
+docker run --rm --network <chatwoot_network> busybox nc -w3 172.17.0.1 1143 | head -1
+# * OK [CAPABILITY IMAP4rev1 ...] Proton Mail Bridge
+```
+
+And the negative case, from the host's LAN address — should be refused:
+
+```bash
+nc -w3 <host-LAN-ip> 1143
+```
+
+### systemd unit for the forwarders
+
+```ini
+# /etc/systemd/system/bridge-socat.service
+[Unit]
+Description=socat forwarders: Proton Bridge loopback -> Docker gateway
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:1143,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1143
+ExecStart=/usr/bin/socat TCP-LISTEN:1025,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:1025
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+One `ExecStart=` per listener (systemd runs both under the same unit).
+`After=docker.service` so `docker0` exists before socat binds to it.
+
+### Caveats
+
+- **The docker0 address is not contractual.** It is `172.17.0.1` by default;
+  it changes only if the default bridge network is recreated. Pin it in
+  `/etc/docker/daemon.json` (`"bip": "172.17.0.1/16"`) if you want it fixed.
+- **The forwarder is the only thing between the docker network and your mail.**
+  A firewall rule limiting 1143/1025 to `docker0` is worth adding: the
+  plaintext-then-STARTTLS caveat from Option 3 applies here too — the bridge
+  password is the only credential.
+- **Prefer this over running the bridge inside Docker.** A container has no
+  login session and therefore no unlocked keychain: the official bridge then
+  needs either a passphrase prompt at every start or a passphrase-less GPG
+  key, which defeats the point of encrypting the vault. On the host the
+  keychain is unlocked by your login and none of that machinery exists.
+
+
 ## Option 3 — patch and rebuild (what "self compile" changes)
 
 Because the address is a single constant, it is a one-line patch:
