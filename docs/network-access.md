@@ -147,6 +147,34 @@ And the negative case, from the host's LAN address — should be refused:
 nc -w3 <host-LAN-ip> 1143
 ```
 
+### ufw blocks this until you allow it
+
+ufw's default `INPUT` policy is DROP, and container -> host traffic to the
+gateway address goes through `INPUT`. Symptom: socat says it is listening, the
+host can connect to `172.18.0.1:1143` itself, but from the container `nc`
+**times out** (silently dropped — not `refused`, which would mean nothing
+listening).
+
+```bash
+ufw status verbose          # expect: Default: deny (incoming)
+
+ufw allow from 172.18.0.0/16 to any port 1143 proto tcp comment 'chatwoot -> proton bridge IMAP'
+ufw allow from 172.18.0.0/16 to any port 1025 proto tcp comment 'chatwoot -> proton bridge SMTP'
+```
+
+Scope it to the docker subnet as above. Do **not** use `ufw allow 1143/tcp` —
+that allows the port from any source, including the internet-facing interface.
+
+Verify:
+
+```bash
+docker exec -it <rails-container> nc -vz 172.18.0.1 1143
+```
+
+ufw is a frontend for iptables/nftables; Docker adds its own `DOCKER*` chains in
+`FORWARD`, while this traffic is `INPUT`, so the ufw rule is what applies. If you
+ever `ufw reload`, re-check `ufw status numbered`.
+
 ### systemd unit for the forwarders
 
 ```ini
