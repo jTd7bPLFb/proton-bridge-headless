@@ -220,7 +220,7 @@ loginctl enable-linger $USER     # so it starts at boot without a login
 journalctl --user -u protonmail-bridge -f
 ```
 
-**Shape 2 — system service** (if you want it under a dedicated user):
+**Shape 2 — system service** (runs as root, as most simple hosts do):
 
 ```ini
 # /etc/systemd/system/protonmail-bridge.service
@@ -231,14 +231,16 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=bridgeuser
-Group=bridgeuser
-Environment=HOME=/home/bridgeuser
+Environment=HOME=/root
 ExecStart=/usr/lib/protonmail/bridge/bridge -n
 Restart=on-failure
 RestartSec=5
-# Bridge writes its state under $HOME and reads the keychain over D-Bus
-# (or by shelling out to pass). Neither needs root.
+# No User=/Group= -> root. The vault, the keyring and the GPG key must all
+# live under the same $HOME as the process: /root/.config/protonmail,
+# /root/.local/share/protonmail, /root/.gnupg, /root/.password-store.
+# To run unprivileged instead, add User=bridgeuser, Group=bridgeuser and
+# Environment=HOME=/home/bridgeuser - and create that user's own GPG key and
+# pass store; root's are not visible there.
 NoNewPrivileges=yes
 PrivateTmp=yes
 
@@ -388,10 +390,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=bridgeuser
-Group=bridgeuser
-Environment=HOME=/home/bridgeuser
-Environment=XDG_CONFIG_HOME=/home/bridgeuser/.config
+Environment=HOME=/root
+Environment=XDG_CONFIG_HOME=/root/.config
 Environment=HYDROXIDE_BRIDGE_PASS_FILE=/dev/null
 ExecStart=/usr/local/bin/hydroxide -debug serve
 Restart=always
@@ -400,7 +400,7 @@ RestartSec=5
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ReadWritePaths=/home/bridgeuser/.config/hydroxide
+ReadWritePaths=/root/.config/hydroxide
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

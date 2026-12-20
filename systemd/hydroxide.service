@@ -6,10 +6,12 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=bridgeuser
-Group=bridgeuser
-Environment=HOME=/home/bridgeuser
-Environment=XDG_CONFIG_HOME=/home/bridgeuser/.config
+# Runs as root, so HOME is /root and hydroxide keeps auth.json in
+# /root/.config/hydroxide. No User=/Group= means root. If you would rather
+# not, add User=bridgeuser / Group=bridgeuser / Environment=HOME=/home/bridgeuser
+# and make the matching ReadWritePaths change below.
+Environment=HOME=/root
+Environment=XDG_CONFIG_HOME=/root/.config
 # Serve all three: IMAP 127.0.0.1:1143, SMTP 127.0.0.1:1025, CardDAV 127.0.0.1:8080
 # Add TLS by appending: -tls-cert /path/cert.pem -tls-key /path/key.pem
 # NOTE: -debug prints decrypted message bodies to stdout. Drop it in production.
@@ -21,7 +23,7 @@ RestartSec=5
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ReadWritePaths=/home/bridgeuser/.config/hydroxide
+ReadWritePaths=/root/.config/hydroxide
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
