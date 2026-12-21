@@ -175,12 +175,22 @@ ufw is a frontend for iptables/nftables; Docker adds its own `DOCKER*` chains in
 `FORWARD`, while this traffic is `INPUT`, so the ufw rule is what applies. If you
 ever `ufw reload`, re-check `ufw status numbered`.
 
-### systemd unit for the forwarders
+### systemd units for the forwarders
+
+One socat process listens on one port, and systemd **refuses more than one
+`ExecStart=`** on a unit that is not `Type=oneshot`:
+
+```
+bridge-socat.service: Service has more than one ExecStart= setting, which is
+only allowed for Type=oneshot services. Refusing.
+```
+
+So: two units (simpler), or a wrapper script. Two units:
 
 ```ini
-# /etc/systemd/system/bridge-socat.service
+# /etc/systemd/system/bridge-socat-imap.service
 [Unit]
-Description=socat forwarders: Proton Bridge loopback -> Docker gateway
+Description=socat: Proton Bridge IMAP -> Docker gateway
 After=network-online.target docker.service
 Wants=network-online.target docker.service
 
@@ -188,6 +198,21 @@ Wants=network-online.target docker.service
 # Bound to the gateway of the compose network the consumer is on
 # (chatwoot_default -> 172.18.0.1 in the example above).
 ExecStart=/usr/bin/socat TCP-LISTEN:1143,bind=172.18.0.1,fork,reuseaddr TCP:127.0.0.1:1143
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```ini
+# /etc/systemd/system/bridge-socat-smtp.service
+[Unit]
+Description=socat: Proton Bridge SMTP -> Docker gateway
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
 ExecStart=/usr/bin/socat TCP-LISTEN:1025,bind=172.18.0.1,fork,reuseaddr TCP:127.0.0.1:1025
 Restart=always
 RestartSec=3
@@ -196,8 +221,16 @@ RestartSec=3
 WantedBy=multi-user.target
 ```
 
-One `ExecStart=` per listener (systemd runs both under the same unit).
-`After=docker.service` so the networks exist before socat binds to them.
+```bash
+systemctl daemon-reload
+systemctl enable --now bridge-socat-imap bridge-socat-smtp
+```
+
+`After=docker.service` so the docker networks exist before socat binds to them.
+
+(One unit with `Type=oneshot` would allow several `ExecStart=`, but a oneshot
+unit is not a long-running service — it would consider itself finished. Not
+recommended.)
 
 ### Caveats
 
